@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../services/database_service.dart';
+import '../../../services/firebase_service.dart';
 import '../../../models/usuario.dart';
 import '../../../models/aula.dart';
 import '../../../models/falta.dart';
@@ -12,7 +12,7 @@ class AlunoFaltanteScreen extends StatefulWidget {
 }
 
 class _AlunoFaltanteScreenState extends State<AlunoFaltanteScreen> {
-  final _db = DatabaseService();
+  final _fb = FirebaseService();
   DateTime _dataSelecionada = DateTime.now();
   String? _turmaSelecionada;
   List<String> _turmas = [];
@@ -26,7 +26,7 @@ class _AlunoFaltanteScreenState extends State<AlunoFaltanteScreen> {
   }
 
   Future<void> _carregarTurmas() async {
-    final turmas = await _db.getTurmas();
+    final turmas = await _fb.getTurmas();
     if (mounted) {
       setState(() {
         _turmas = turmas;
@@ -39,15 +39,15 @@ class _AlunoFaltanteScreenState extends State<AlunoFaltanteScreen> {
     if (!mounted) return;
     setState(() => _carregando = true);
 
-    final faltasDoDia = await _db.getFaltasPorData(_dataSelecionada);
-    final aulas = await _db.getAulasDaTurma(_turmaSelecionada ?? '');
+    final faltasDoDia = await _fb.getFaltasDoAluno(_turmaSelecionada != null ? _turmaSelecionada.hashCode : 0);
+    final aulas = await _fb.getAulasDaTurma(_turmaSelecionada ?? '');
     final faltasList = <Map<String, dynamic>>[];
 
     for (final falta in faltasDoDia) {
-      final aluno = await _db.getUsuarioPorId(falta.alunoId);
+      final aluno = await _fb.getAlunos().then((alunos) => alunos.where((a) => a.id == falta.alunoId).firstOrNull);
       final aula = aulas.where((a) => a.id == falta.aulaId).firstOrNull;
       if (aluno != null && aula != null) {
-        final professor = await _db.getUsuarioPorId(aula.professorId);
+        final professor = await _fb.getProfessores().then((profs) => profs.where((p) => p.id == aula.professorId).firstOrNull);
         faltasList.add({
           'aluno': aluno,
           'aula': aula,
@@ -236,10 +236,10 @@ class _AlunoFaltanteScreenState extends State<AlunoFaltanteScreen> {
         turmas: _turmas,
         dataSelecionada: _dataSelecionada,
         onSalvar: (turma, disciplina, alunoId) async {
-          final aulas = await _db.getAulasDaTurma(turma);
+          final aulas = await _fb.getAulasDaTurma(turma);
           final aula = aulas.where((a) => a.disciplina == disciplina).firstOrNull;
           if (aula != null) {
-            await _db.registrarFalta(alunoId, aula.id, _dataSelecionada);
+            await _fb.registrarFalta(alunoId, aula.id, _dataSelecionada);
             if (mounted) {
               _carregarFaltas();
               ScaffoldMessenger.of(context).showSnackBar(
@@ -282,7 +282,7 @@ class _AlunoFaltanteScreenState extends State<AlunoFaltanteScreen> {
           ),
           ElevatedButton(
             onPressed: () async {
-              await _db.justificarFalta(aluno.id, aula.id, _dataSelecionada, observacaoCtrl.text);
+              await _fb.justificarFalta(aluno.id, aula.id, _dataSelecionada, observacaoCtrl.text);
               if (mounted) {
                 Navigator.pop(ctx);
                 _carregarFaltas();
@@ -316,7 +316,7 @@ class _RegistrarFaltaDialogState extends State<_RegistrarFaltaDialog> {
   int? _alunoSelecionado;
   List<Usuario> _alunos = [];
   List<String> _disciplinas = [];
-  final _db = DatabaseService();
+  final _fb = FirebaseService();
 
   @override
   Widget build(BuildContext context) {
@@ -337,8 +337,8 @@ class _RegistrarFaltaDialogState extends State<_RegistrarFaltaDialog> {
                   _alunoSelecionado = null;
                 });
                 if (valor != null) {
-                  final aulas = await _db.getAulasDaTurma(valor);
-                  final alunos = await _db.getAlunos();
+                  final aulas = await _fb.getAulasDaTurma(valor);
+                  final alunos = await _fb.getAlunos();
                   setState(() {
                     _disciplinas = aulas.map((a) => a.disciplina).toSet().toList();
                     _alunos = alunos;

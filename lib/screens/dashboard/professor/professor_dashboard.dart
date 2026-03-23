@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
-import '../../../services/database_service.dart';
+import 'package:audioplayers/audioplayers.dart';
+import '../../../services/firebase_service.dart';
 import '../../../models/usuario.dart';
 import '../../../models/aula.dart';
 import '../../../models/observacao.dart';
@@ -16,12 +17,13 @@ class ProfessorDashboard extends StatefulWidget {
 }
 
 class _ProfessorDashboardState extends State<ProfessorDashboard> {
-  final _db = DatabaseService();
+  final _fb = FirebaseService();
   List<Aula> _minhasAulas = [];
   List<Tarefa> _minhasTarefas = [];
   bool _isLoading = true;
   Timer? _motorLembretes;
   Set<String> _notificacoesJaExibidas = {};
+  final AudioPlayer _audioPlayer = AudioPlayer();
 
   @override
   void initState() {
@@ -34,7 +36,18 @@ class _ProfessorDashboardState extends State<ProfessorDashboard> {
   @override
   void dispose() {
     _motorLembretes?.cancel();
+    _audioPlayer.dispose();
     super.dispose();
+  }
+
+  void _tocarSomAlerta() async {
+    try {
+      await _audioPlayer.setSource(AssetSource('alert.mp3'));
+      await _audioPlayer.setVolume(1.0);
+      await _audioPlayer.resume();
+    } catch (e) {
+      await _audioPlayer.play(UrlSource('https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg'));
+    }
   }
 
   void _ligarMotorDeNotificacoes() {
@@ -58,11 +71,12 @@ class _ProfessorDashboardState extends State<ProfessorDashboard> {
         final aulaTime = DateTime(agora.year, agora.month, agora.day, h, m);
         final diferencaMinutos = aulaTime.difference(agoraSemSegundos).inMinutes;
         
-        if (diferencaMinutos == 10 || diferencaMinutos == 5) {
+        if (diferencaMinutos == 20 || diferencaMinutos == 5) {
           final chaveAlarme = '${aula.id}_$diferencaMinutos';
           
           if (!_notificacoesJaExibidas.contains(chaveAlarme)) {
             _notificacoesJaExibidas.add(chaveAlarme);
+            _tocarSomAlerta();
             _estourarNotificacao(aula, diferencaMinutos);
           }
         }
@@ -120,8 +134,8 @@ class _ProfessorDashboardState extends State<ProfessorDashboard> {
   }
 
   Future<void> _carregarPainel() async {
-    final aulas = await _db.getAulasDoProfessor(widget.professor.id);
-    final tarefas = await _db.getTarefasDoProfessor(widget.professor.id);
+    final aulas = await _fb.getAulasDoProfessor(widget.professor.id);
+    final tarefas = await _fb.getTarefasDoProfessor(widget.professor.id);
 
     if (mounted) {
       setState(() {
@@ -133,7 +147,7 @@ class _ProfessorDashboardState extends State<ProfessorDashboard> {
   }
 
   void _logout() async {
-    await _db.logout();
+    await _fb.logout();
     if (!mounted) return;
     Navigator.pushReplacement(
       context,
@@ -200,7 +214,7 @@ class _ProfessorDashboardState extends State<ProfessorDashboard> {
                   conteudo: _recadoController.text,
                   dataEnvio: DateTime.now(),
                 );
-                await _db.enviarObservacao(obs);
+                await _fb.enviarObservacao(obs);
                 if (mounted) {
                   Navigator.pop(ctx);
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Recado enviado com sucesso!'), backgroundColor: Colors.green));
@@ -290,7 +304,7 @@ class _ProfessorDashboardState extends State<ProfessorDashboard> {
                       dataPublicacao: DateTime.now(),
                       dataEntrega: _dataEntrega,
                     );
-                    await _db.cadastrarTarefa(tarefa);
+                    await _fb.cadastrarTarefa(tarefa);
                     if (mounted) {
                       Navigator.pop(ctx);
                       _carregarPainel();

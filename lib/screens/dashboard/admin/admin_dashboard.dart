@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../services/database_service.dart';
+import '../../../services/firebase_service.dart';
 import '../../../models/usuario.dart';
 import 'aluno_faltante_screen.dart';
 import 'gestao_aulas_screen.dart';
@@ -13,7 +13,7 @@ class AdminDashboard extends StatefulWidget {
 }
 
 class _AdminDashboardState extends State<AdminDashboard> {
-  final _db = DatabaseService();
+  final _fb = FirebaseService();
   int _totalProfessores = 0;
   int _totalAlunos = 0;
 
@@ -24,8 +24,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
   }
 
   Future<void> _carregarDados() async {
-    final professores = await _db.getProfessores();
-    final alunos = await _db.getAlunos();
+    final professores = await _fb.getProfessores();
+    final alunos = await _fb.getAlunos();
     if (mounted) {
       setState(() {
         _totalProfessores = professores.length;
@@ -35,7 +35,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
   }
 
   void _logout() async {
-    await _db.logout();
+    await _fb.logout();
     if (!mounted) return;
     Navigator.pushReplacement(
       context,
@@ -207,7 +207,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
               } else {
                 dados = {'turma': turmaCtrl.text, 'ano': DateTime.now().year};
               }
-              final usuarioCriado = await _db.cadastrarUsuario(
+              final usuarioCriado = await _fb.cadastrarUsuario(
                 nome: nomeCtrl.text,
                 email: emailCtrl.text,
                 senha: senhaCtrl.text,

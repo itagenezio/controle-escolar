@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../services/database_service.dart';
+import '../services/firebase_service.dart';
 import '../models/usuario.dart';
 import '../models/registro_ponto.dart';
 
@@ -13,7 +13,7 @@ class HistoricoScreen extends StatefulWidget {
 }
 
 class _HistoricoScreenState extends State<HistoricoScreen> {
-  final _db = DatabaseService();
+  final _fb = FirebaseService();
   List<RegistroPonto> _registros = [];
   bool _isLoading = true;
 
@@ -25,7 +25,7 @@ class _HistoricoScreenState extends State<HistoricoScreen> {
 
   Future<void> _carregarRegistros() async {
     setState(() => _isLoading = true);
-    _registros = await _db.getRegistrosPorUsuario(widget.usuario.id);
+    _registros = await _fb.getRegistrosPorUsuario(widget.usuario.id);
     setState(() => _isLoading = false);
   }
 

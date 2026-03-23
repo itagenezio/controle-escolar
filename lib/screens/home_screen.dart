@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../services/database_service.dart';
+import '../services/firebase_service.dart';
 import '../models/usuario.dart';
 import '../models/registro_ponto.dart';
 import 'login_screen.dart';
@@ -16,7 +16,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final _db = DatabaseService();
+  final _fb = FirebaseService();
   List<RegistroPonto> _registrosDoDia = [];
   bool _isLoading = true;
 
@@ -28,12 +28,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _carregarRegistros() async {
     setState(() => _isLoading = true);
-    _registrosDoDia = await _db.getRegistrosDoDia(DateTime.now());
+    _registrosDoDia = await _fb.getRegistrosDoDia(DateTime.now());
     setState(() => _isLoading = false);
   }
 
   Future<void> _registrarPonto(bool isEntrada) async {
-    await _db.registrarPonto(widget.usuario.id, isEntrada);
+    await _fb.registrarPonto(widget.usuario.id, isEntrada);
     await _carregarRegistros();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

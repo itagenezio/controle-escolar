@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
-import '../../../services/database_service.dart';
+import 'package:audioplayers/audioplayers.dart';
+import '../../../services/firebase_service.dart';
 import '../../../models/usuario.dart';
 import '../../../models/aula.dart';
 import '../../../models/observacao.dart';
@@ -16,13 +17,14 @@ class AlunoDashboard extends StatefulWidget {
 }
 
 class _AlunoDashboardState extends State<AlunoDashboard> {
-  final _db = DatabaseService();
+  final _fb = FirebaseService();
   List<Aula> _minhasAulas = [];
   List<Tarefa> _minhasTarefas = [];
   List<Observacao> _meusRecados = [];
   bool _isLoading = true;
   Timer? _motorLembretes;
   Set<String> _notificacoesJaExibidas = {};
+  final AudioPlayer _audioPlayer = AudioPlayer();
 
   String get _minhaTurma {
     return widget.aluno.dadosEspecificos?['turma'] ?? '';
@@ -39,7 +41,18 @@ class _AlunoDashboardState extends State<AlunoDashboard> {
   @override
   void dispose() {
     _motorLembretes?.cancel();
+    _audioPlayer.dispose();
     super.dispose();
+  }
+
+  void _tocarSomAlerta() async {
+    try {
+      await _audioPlayer.setSource(AssetSource('alert.mp3'));
+      await _audioPlayer.setVolume(1.0);
+      await _audioPlayer.resume();
+    } catch (e) {
+      await _audioPlayer.play(UrlSource('https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg'));
+    }
   }
 
   void _ligarMotorDeNotificacoes() {
@@ -63,11 +76,12 @@ class _AlunoDashboardState extends State<AlunoDashboard> {
         final aulaTime = DateTime(agora.year, agora.month, agora.day, h, m);
         final diferencaMinutos = aulaTime.difference(agoraSemSegundos).inMinutes;
         
-        if (diferencaMinutos == 10 || diferencaMinutos == 5) {
+        if (diferencaMinutos == 20 || diferencaMinutos == 5) {
           final chaveAlarme = '${aula.id}_$diferencaMinutos';
           
           if (!_notificacoesJaExibidas.contains(chaveAlarme)) {
             _notificacoesJaExibidas.add(chaveAlarme);
+            _tocarSomAlerta();
             _estourarNotificacao(aula, diferencaMinutos);
           }
         }
@@ -125,9 +139,9 @@ class _AlunoDashboardState extends State<AlunoDashboard> {
   Future<void> _carregarPainel() async {
     final turma = _minhaTurma;
     if (turma.isNotEmpty) {
-      final aulas = await _db.getAulasDaTurma(turma);
-      final tarefas = await _db.getTarefasDaTurma(turma);
-      final recados = await _db.getObservacoesParaAluno(widget.aluno.id, turma);
+      final aulas = await _fb.getAulasDaTurma(turma);
+      final tarefas = await _fb.getTarefasDaTurma(turma);
+      final recados = await _fb.getObservacoesParaAluno(widget.aluno.id, turma);
 
       if (mounted) {
         setState(() {
@@ -145,7 +159,7 @@ class _AlunoDashboardState extends State<AlunoDashboard> {
   }
 
   void _logout() async {
-    await _db.logout();
+    await _fb.logout();
     if (!mounted) return;
     Navigator.pushReplacement(
       context,

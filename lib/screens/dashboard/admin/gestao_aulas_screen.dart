@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../services/database_service.dart';
+import '../../../services/firebase_service.dart';
 import '../../../models/aula.dart';
 import '../../../models/usuario.dart';
 
@@ -11,7 +11,7 @@ class GestaoAulasScreen extends StatefulWidget {
 }
 
 class _GestaoAulasScreenState extends State<GestaoAulasScreen> {
-  final _db = DatabaseService();
+  final _fb = FirebaseService();
   final _formKey = GlobalKey<FormState>();
   
   List<Usuario> _professores = [];
@@ -38,7 +38,7 @@ class _GestaoAulasScreenState extends State<GestaoAulasScreen> {
   }
 
   Future<void> _carregarDados() async {
-    final profs = await _db.getProfessores();
+    final profs = await _fb.getProfessores();
     
     if (mounted) {
       setState(() {
@@ -78,7 +78,7 @@ class _GestaoAulasScreenState extends State<GestaoAulasScreen> {
       criadoEm: DateTime.now(),
     );
     
-    await _db.cadastrarAula(novaAula);
+    await _fb.cadastrarAula(novaAula);
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
